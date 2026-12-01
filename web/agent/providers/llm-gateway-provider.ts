@@ -11,7 +11,8 @@
  * - Prompts user with Device Code Flow on first use
  * - Refreshes tokens transparently
  *
- * Environment variables:
+ * Environment variables (CN production builds require BOTH set or BOTH unset —
+ * see the fail-fast pair check in next.config.mjs):
  * - NEXT_PUBLIC_JIANGUOYUN_AI_BASE_URL: Gateway base URL (default: https://ai.jianguoyun.com)
  * - NEXT_PUBLIC_JIANGUOYUN_AI_CLIENT_ID: Device client ID (required for auth)
  *
