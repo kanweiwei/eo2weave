@@ -118,10 +118,8 @@ const nextConfig = {
     NEXT_PUBLIC_APP_BUILD_ID: buildId,
     NEXT_PUBLIC_APP_VERSION: process.env.npm_package_version || '0.0.0',
     NEXT_PUBLIC_EXTENSION_LATEST_VERSION: extensionLatestVersion,
-    NEXT_PUBLIC_JIANGUOYUN_AI_BASE_URL:
-      process.env.NEXT_PUBLIC_JIANGUOYUN_AI_BASE_URL || '',
-    NEXT_PUBLIC_JIANGUOYUN_AI_CLIENT_ID:
-      process.env.NEXT_PUBLIC_JIANGUOYUN_AI_CLIENT_ID || '',
+    NEXT_PUBLIC_JIANGUOYUN_AI_BASE_URL: gatewayBaseUrl,
+    NEXT_PUBLIC_JIANGUOYUN_AI_CLIENT_ID: gatewayClientId,
   },
   webpack(config, { webpack, isServer, dev }) {
     // Next's eval-source-map keeps module sources and base64 maps in executable
