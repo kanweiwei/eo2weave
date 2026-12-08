@@ -1158,22 +1158,19 @@ export class WorkspaceRuntime {
           const fileResult = await this.readFile(op.path)
           afterContent = await this.normalizeContentForSnapshot(fileResult.content)
         } else if (op.type === 'modify') {
-          try {
-            beforeContent = await this.readNativeFileContentForPath(op.path, directoryHandle)
-          } catch {
-            // Native file may not exist — keep before as null
-          }
+          beforeContent = await this.readBeforeContentForSnapshot(op.path, op.type, directoryHandle)
           const fileResult = await this.readFile(op.path)
           afterContent = await this.normalizeContentForSnapshot(fileResult.content)
         } else if (op.type === 'delete') {
-          try {
-            beforeContent = await this.readNativeFileContentForPath(op.path, directoryHandle)
-          } catch {
-            // Native file may not exist — keep before as null
-          }
+          beforeContent = await this.readBeforeContentForSnapshot(op.path, op.type, directoryHandle)
         }
-      } catch {
-        // Keep missing side as null
+      } catch (err) {
+        // Keep the missing side as null, but never silently: an unresolved
+        // side makes the snapshot unrollbackable.
+        console.warn(
+          `[WorkspaceRuntime] Failed to capture snapshot content (${op.type}) ${op.path}:`,
+          err
+        )
       }
 
       await repo.upsertSnapshotFileContent({
@@ -1243,22 +1240,19 @@ export class WorkspaceRuntime {
           const result = await this.readFile(op.path)
           afterContent = await this.normalizeContentForSnapshot(result.content)
         } else if (op.type === 'modify') {
-          try {
-            beforeContent = await this.readNativeFileContentForPath(op.path, directoryHandle)
-          } catch {
-            // Native file may not exist
-          }
+          beforeContent = await this.readBeforeContentForSnapshot(op.path, op.type, directoryHandle)
           const result = await this.readFile(op.path)
           afterContent = await this.normalizeContentForSnapshot(result.content)
         } else if (op.type === 'delete') {
-          try {
-            beforeContent = await this.readNativeFileContentForPath(op.path, directoryHandle)
-          } catch {
-            // Native file may not exist
-          }
+          beforeContent = await this.readBeforeContentForSnapshot(op.path, op.type, directoryHandle)
         }
-      } catch {
-        // Keep missing side as null for unresolved historical states.
+      } catch (err) {
+        // Keep the missing side as null, but never silently: an unresolved
+        // side makes the snapshot unrollbackable.
+        console.warn(
+          `[WorkspaceRuntime] Failed to capture snapshot content (${op.type}) ${op.path}:`,
+          err
+        )
       }
 
       await repo.upsertSnapshotFileContent({
@@ -1511,6 +1505,86 @@ export class WorkspaceRuntime {
     if (typeof content === 'string') return content
     if (content instanceof Blob) return await content.arrayBuffer()
     return content
+  }
+
+  /**
+   * Read the "before" side of a pending change for snapshot persistence.
+   *
+   * Why this exists instead of calling readNativeFileContentForPath directly:
+   * that helper only understands FS Access roots (it looks the path up in the
+   * in-memory FileSystemDirectoryHandle map, which native-host roots never
+   * populate) and returns null on failure instead of throwing. Snapshots taken
+   * on a native-host root therefore recorded `before_content_kind = 'none'` for
+   * every modify/delete, which (a) rendered the whole file as newly added in
+   * the diff panel and (b) left delete snapshots unrollbackable.
+   *
+   * Resolution order, most authoritative first:
+   *   1. `.baseline/` — captured by captureModifyBaseline when the agent first
+   *      wrote/edited/deleted the path. This is the true pre-change content and
+   *      does not depend on current disk state.
+   *   2. Explicit caller handle — only when the caller passed one (FS Access
+   *      callers that hold a handle outside the runtime map).
+   *   3. Disk — readDiskFile routes through BOTH backends (FS Access handle, or
+   *      resolvePath().rootId -> diskExec, which reaches NativeHostExecutor).
+   *      Snapshots are created before syncToDisk, so the disk still holds the
+   *      old content here.
+   *   4. Snapshot history — the last committed `after` content for the path.
+   *
+   * Returns null only when all sources are empty (genuinely unknowable).
+   * Callers must treat that as "before content unavailable", never as "empty
+   * file" — see the warning at the call sites.
+   */
+  private async readBeforeContentForSnapshot(
+    path: string,
+    opType: 'create' | 'modify' | 'delete',
+    fallbackHandle?: FileSystemDirectoryHandle | null
+  ): Promise<string | ArrayBuffer | null> {
+    // A creation has no before side by definition.
+    if (opType === 'create') return null
+
+    const attempts: string[] = []
+
+    try {
+      const baseline = await this.readBaselineFile(path)
+      if (baseline !== null) return await this.normalizeContentForSnapshot(baseline)
+      attempts.push('.baseline: missing')
+    } catch (err) {
+      attempts.push(`.baseline: ${err instanceof Error ? err.message : String(err)}`)
+    }
+
+    if (fallbackHandle) {
+      try {
+        const native = await this.readNativeFileContentForPath(path, fallbackHandle)
+        if (native !== null) return await this.normalizeContentForSnapshot(native)
+        attempts.push('handle: missing')
+      } catch (err) {
+        attempts.push(`handle: ${err instanceof Error ? err.message : String(err)}`)
+      }
+    }
+
+    try {
+      const disk = await this.readDiskFile(path)
+      if (disk !== null) return await this.normalizeContentForSnapshot(disk)
+      attempts.push('disk: missing')
+    } catch (err) {
+      attempts.push(`disk: ${err instanceof Error ? err.message : String(err)}`)
+    }
+
+    try {
+      const history = await this.tryLoadFromSnapshotHistory(path)
+      if (history !== null) return await this.normalizeContentForSnapshot(history)
+      attempts.push('history: missing')
+    } catch (err) {
+      attempts.push(`history: ${err instanceof Error ? err.message : String(err)}`)
+    }
+
+    // Never silent: a modify/delete snapshot without before content is
+    // unrollbackable and renders as a whole-file addition.
+    console.warn(
+      `[WorkspaceRuntime] No before-content for snapshot (${opType}) ${path}; ` +
+        `rollback and diff will be unavailable. Tried: ${attempts.join('; ')}`
+    )
+    return null
   }
 
   private async restoreFromSnapshotContent(

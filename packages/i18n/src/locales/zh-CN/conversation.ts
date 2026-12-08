@@ -607,4 +607,5 @@ export const runChanges = {
     collapseAllDiffs: "收起全部差异",
     showAllFiles: "查看全部 {count} 个更多文件",
     noDiff: "无可用差异",
+    beforeContentUnavailable: "无法读取修改前内容，因此无法展示差异。文件本身已正确写入。",
 } as const

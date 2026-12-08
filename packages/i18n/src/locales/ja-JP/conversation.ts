@@ -559,4 +559,6 @@ export const runChanges = {
     collapseAllDiffs: "すべての差分を折りたたむ",
     showAllFiles: "さらに {count} ファイルをすべて表示",
     noDiff: "差分がありません",
+    beforeContentUnavailable:
+      "変更前の内容を読み取れなかったため、差分を表示できません。ファイル自体は正しく書き込まれています。",
 } as const

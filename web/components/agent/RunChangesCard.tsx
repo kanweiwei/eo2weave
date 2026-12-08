@@ -221,6 +221,17 @@ export const RunChangesCard: React.FC<RunChangesCardProps> = ({ snapshotId, sync
     )
   }, [])
 
+  /**
+   * A modify/delete whose before side is `none` means the snapshot could not
+   * read the pre-change content — NOT that the file was empty. Rendering it as
+   * `original: ''` makes Myers diff report the whole file as added (`+1,N`),
+   * which is exactly the misleading panel this guard exists to prevent.
+   * A `create` legitimately has no before side, so it is excluded.
+   */
+  const isBeforeContentMissing = useCallback((content: SnapshotFileRecord) => {
+    return content.opType !== 'create' && content.beforeContentKind === 'none'
+  }, [])
+
   const isBinary = useCallback((content: SnapshotFileRecord) => {
     return content.beforeContentKind === 'binary' || content.afterContentKind === 'binary'
   }, [])
@@ -319,7 +330,7 @@ export const RunChangesCard: React.FC<RunChangesCardProps> = ({ snapshotId, sync
                   const isContentLoading = loadingPaths.has(file.path)
                   const diffId = `run-changes-diff-${file.path}`
                   const diffContent =
-                    content && isTextDiff(content)
+                    content && isTextDiff(content) && !isBeforeContentMissing(content)
                       ? {
                           original: content.beforeContentText ?? '',
                           modified: content.afterContentText ?? '',
@@ -370,6 +381,9 @@ export const RunChangesCard: React.FC<RunChangesCardProps> = ({ snapshotId, sync
                           )}
                           {!isContentLoading && content && isBinary(content) && (
                             <p className="text-[11px] text-secondary">{t('runChanges.binaryFileHint')}</p>
+                          )}
+                          {!isContentLoading && content && !isBinary(content) && isBeforeContentMissing(content) && (
+                            <p className="text-[11px] text-secondary" role="status">{t('runChanges.beforeContentUnavailable')}</p>
                           )}
                           {!isContentLoading && content && !isTextDiff(content) && !isBinary(content) && file.opType === 'delete' && (
                             <p className="text-[11px] text-secondary">{t('runChanges.fileDeletedHint')}</p>

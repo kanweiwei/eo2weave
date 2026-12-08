@@ -558,4 +558,6 @@ export const runChanges = {
     collapseAllDiffs: "모든 차이점 접기",
     showAllFiles: "파일 {count}개 더 모두 보기",
     noDiff: "사용 가능한 차이점 없음",
+    beforeContentUnavailable:
+      "변경 전 내용을 읽을 수 없어 차이를 표시할 수 없습니다. 파일 자체는 올바르게 기록되었습니다.",
 } as const

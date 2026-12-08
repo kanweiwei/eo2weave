@@ -607,4 +607,6 @@ export const runChanges = {
     collapseAllDiffs: "Collapse all diffs",
     showAllFiles: "Show all {count} more files",
     noDiff: "No diff available",
+    beforeContentUnavailable:
+      "Could not read the pre-change content, so the diff cannot be shown. The file itself was written correctly.",
 } as const

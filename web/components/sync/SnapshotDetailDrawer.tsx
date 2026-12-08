@@ -160,6 +160,16 @@ export const SnapshotDetailDrawer: React.FC<SnapshotDetailDrawerProps> = ({
     return fileContent.beforeContentKind === 'binary' || fileContent.afterContentKind === 'binary'
   }, [fileContent])
 
+  /**
+   * Same guard as RunChangesCard: a modify/delete whose before side is `none`
+   * means the snapshot could not read the pre-change content, not that the file
+   * was empty. Rendering `original: ''` would show the whole file as added.
+   */
+  const isBeforeContentMissing = useMemo(() => {
+    if (!fileContent) return false
+    return fileContent.opType !== 'create' && fileContent.beforeContentKind === 'none'
+  }, [fileContent])
+
   const stats = useMemo(() => ({
     create: files.filter((f) => f.opType === 'create').length,
     modify: files.filter((f) => f.opType === 'modify').length,
@@ -263,13 +273,18 @@ export const SnapshotDetailDrawer: React.FC<SnapshotDetailDrawerProps> = ({
                       <p className="text-xs text-destructive">{fileContentError}</p>
                     </div>
                   )}
-                  {fileContent && isTextDiff && diffContent && (
+                  {fileContent && isTextDiff && diffContent && !isBeforeContentMissing && (
                     <LazyDiffViewer
                       original={diffContent.original}
                       modified={diffContent.modified}
                       path={diffContent.path}
                       defaultContext={3}
                     />
+                  )}
+                  {fileContent && !isBinary && isBeforeContentMissing && (
+                    <div className="flex flex-col items-center justify-center gap-2 py-8">
+                      <p className="text-xs text-secondary">{t('runChanges.beforeContentUnavailable')}</p>
+                    </div>
                   )}
                   {fileContent && isBinary && (
                     <div className="flex flex-col items-center justify-center gap-2 py-8">
