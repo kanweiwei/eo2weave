@@ -97,6 +97,10 @@ export const conversation = {
       onlineStatus: "항상 온라인",
       smartConversation: "스마트 채팅",
     },
+    contextBar: {
+      summarizePage: "페이지 요약",
+      newConversation: "새 대화",
+    },
     input: {
       placeholder: "메시지 입력... (Shift+Enter 줄바꿈)",
       placeholderNoKey: "먼저 설정에서 API Key를 구성하세요",
